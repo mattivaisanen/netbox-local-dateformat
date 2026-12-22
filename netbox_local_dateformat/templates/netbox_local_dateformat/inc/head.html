@@ -1,0 +1,60 @@
+<script>
+  // Date pickers (flatpickr) guess when typed text doesn't match the user's
+  // format, and then save a date nobody typed. Accept the user's format or
+  // ISO 8601 exactly, and flag anything else. Runs before NetBox creates the
+  // pickers. See DEVELOPER.md, "Typed dates".
+  (function () {
+    if (!window.flatpickr) return;
+
+    // Ignore leading zeros, so 5.3.2027 counts as 05.03.2027.
+    const withoutZeros = (text) => text.replace(/\b0+(?=\d)/g, '');
+
+    // The typed date, or null. A date only counts if formatting it again
+    // gives back the typed text.
+    function parseTyped(picker, typed) {
+      const text = typed.trim().replace(/^(\d{4}-\d{2}-\d{2})T/, '$1 ');
+      if (text === 'today') return picker.parseDate(text);
+      for (const format of [picker.config.altFormat, picker.config.dateFormat]) {
+        // Date-time fields: the seconds, or the whole time, may be left out.
+        for (const variant of new Set([format, format.replace(':S', ''), format.replace(' H:i:S', '')])) {
+          const date = picker.parseDate(text, variant);
+          if (date && withoutZeros(picker.formatDate(date, variant)) === withoutZeros(text)) return date;
+        }
+      }
+      return null;
+    }
+
+    // An error message stops the browser from submitting the form.
+    function setError(picker, message) {
+      picker.altInput.setCustomValidity(message);
+      picker.altInput.classList.toggle('is-invalid', Boolean(message));
+    }
+
+    function checkTypedDates(selectedDates, value, picker) {
+      const message = picker.element.dataset.invalidDate;
+      if (!message || !picker.altInput) return; // Not one of this plugin's pickers.
+
+      const setDate = picker.setDate;
+      picker.setDate = function (value, triggerChange, format) {
+        // flatpickr passes the visible field's format along with typed text.
+        const typed = typeof value === 'string' && value.trim() && format === picker.config.altFormat;
+        const date = typed ? parseTyped(picker, value) : value;
+        if (date === null) {
+          // Keep the text visible, so the user can correct it.
+          picker.clear(triggerChange);
+          picker.altInput.value = value;
+          setError(picker, message);
+        } else {
+          setDate(date, triggerChange, format);
+          setError(picker, '');
+        }
+      };
+      // Typing again or picking from the calendar clears the error.
+      picker.altInput.addEventListener('input', () => setError(picker, ''));
+      picker.config.onValueUpdate.push(() => setError(picker, ''));
+    }
+
+    const onReady = [].concat(flatpickr.defaultConfig.onReady || [], checkTypedDates);
+    flatpickr.setDefaults({ onReady });
+  })();
+</script>

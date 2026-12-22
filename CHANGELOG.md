@@ -11,3 +11,13 @@ New:
   in NetBox's existing settings, with no new tables or migrations.
 - Timestamps from the past week show the weekday, and timestamps from
   earlier this year leave out the year.
+
+Fixed:
+
+- An ISO date typed or pasted into a date field (`2027-03-05`) is saved as
+  that date. Before, it was saved as a different one without any warning.
+- Text that isn't a date in your format or ISO, such as `31.02.2027`, is
+  marked as an error and the form can't be saved until it is corrected.
+  Before, it was changed to another date or emptied the field. This also
+  applies to other separators (`05/03/2027` when your format is
+  `05.03.2027`) and two-digit years.

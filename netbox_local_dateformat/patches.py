@@ -156,6 +156,9 @@ def patch_date_pickers():
     dates. flatpickr reads options from data- attributes, so we ask it for
     an "alt input": the user sees and types their format, while the field
     that is submitted keeps the ISO value. Form parsing is unchanged.
+
+    Typed text is checked by templates/netbox_local_dateformat/inc/head.html,
+    which shows the data-invalid-date message when it isn't a date.
     """
     from utilities.forms.widgets import datetime as widgets
 
@@ -165,10 +168,13 @@ def patch_date_pickers():
         def get_context(self, name, value, attrs):
             context = original(self, name, value, attrs)
             fmt = get_date_format()
+            # The formats the field accepts: the user's own and ISO 8601.
+            accepted = dict.fromkeys((placeholder(fmt), placeholder('Y-m-d')))
             context['widget']['attrs'].update({
                 'data-alt-input': 'true',
                 'data-alt-format': fmt + time_part,
                 'data-date-format': iso_format,
+                'data-invalid-date': _('Enter a valid date: {formats}').format(formats=' / '.join(accepted)),
                 'placeholder': placeholder(fmt) + (' hh:mm:ss' if time_part else ''),
             })
             return context

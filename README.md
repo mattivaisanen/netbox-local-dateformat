@@ -31,7 +31,9 @@ the full date.
 
 - Dates in object lists, detail pages, the changelog and journal
 - Date and date-time pickers in forms: you see and type your format, but
-  the form still sends an ISO date, so what is saved doesn't change
+  the form still sends an ISO date, so what is saved doesn't change. You can
+  also type or paste an ISO date (`2026-10-22`); anything else is marked as
+  an error
 - The clock in the page footer
 - Django's `|date` filter (used by some plugins)
 
