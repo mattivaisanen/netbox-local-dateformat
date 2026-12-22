@@ -11,7 +11,7 @@ from netbox.plugins import PluginConfig
 class LocalDateFormatConfig(PluginConfig):
     name = 'netbox_local_dateformat'
     verbose_name = 'Local Date Format'
-    description = 'Show dates in the web UI in each user\'s own format.'
+    description = 'Show dates in the NetBox web interface in the format each user prefers.'
     version = '0.2.0'
     author = 'Matti'
     base_url = 'local-dateformat'

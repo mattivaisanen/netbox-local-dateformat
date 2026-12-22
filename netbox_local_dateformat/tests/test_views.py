@@ -34,5 +34,6 @@ class PageTests(TestCase):
     def test_edit_form_checks_typed_dates(self):
         # The check runs in the browser; it needs both the script and the message.
         response = self.client.get(reverse('circuits:circuit_edit', args=[self.circuit.pk]))
-        self.assertContains(response, 'data-invalid-date="Enter a valid date: DD.MM.YYYY / YYYY-MM-DD"')
+        self.assertContains(response, 'data-invalid-date="Enter a valid date. Accepted formats: DD.MM.YYYY / '
+                                      'YYYY-MM-DD"')
         self.assertTemplateUsed(response, 'netbox_local_dateformat/inc/head.html')

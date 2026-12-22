@@ -12,6 +12,7 @@ preferences = {
         label=_('Date format'),
         choices=(('', _('System default')), *DATE_FORMATS),
         default='',
-        description=_('How dates are shown to you. Stored data, exports and the API stay ISO 8601.'),
+        description=_('The format in which NetBox shows dates to you. Stored data, exports and the API '
+                      'always use ISO 8601.'),
     ),
 }
