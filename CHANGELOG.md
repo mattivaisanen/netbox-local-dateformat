@@ -21,3 +21,6 @@ Fixed:
   Before, it was changed to another date or emptied the field. This also
   applies to other separators (`05/03/2027` when your format is
   `05.03.2027`) and two-digit years.
+- Date fields keep working when NetBox redraws a form, for example after you
+  choose a virtual machine type. Before, a date typed as `05/03/2027` could
+  be saved with the day and month swapped.

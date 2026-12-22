@@ -56,5 +56,16 @@
 
     const onReady = [].concat(flatpickr.defaultConfig.onReady || [], checkTypedDates);
     flatpickr.setDefaults({ onReady });
+
+    // NetBox doesn't create pickers for fields it loads later, for example when
+    // choosing a type redraws the form. Those fields would skip the check.
+    document.addEventListener('htmx:afterSettle', () => {
+      for (const input of document.querySelectorAll('input[data-invalid-date]')) {
+        if (input._flatpickr) continue;
+        const withTime = input.classList.contains('datetime-picker');
+        // The same options as in NetBox's dateSelector.ts.
+        flatpickr(input, { allowInput: true, enableTime: withTime, enableSeconds: withTime, time_24hr: withTime });
+      }
+    });
   })();
 </script>

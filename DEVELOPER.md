@@ -71,6 +71,8 @@ the time are optional). Otherwise the text stays visible and
 
 - The script relies on `window.flatpickr`, which NetBox's `netbox.js` sets,
   and must run before NetBox creates the pickers on `DOMContentLoaded`.
+- NetBox only creates pickers when the page loads. The script creates them
+  for fields that HTMX adds later, with the same options.
 - It is inline, so upgrading the plugin needs no `collectstatic`.
 - Timestamps with a time zone (`...Z`, `+02:00`) are rejected, because the
   field has no time zone and the time would be saved wrong.
