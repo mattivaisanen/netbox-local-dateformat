@@ -43,7 +43,7 @@ def apply():
             patch()
         except (AttributeError, ImportError) as error:
             # NetBox changed: leave its own display in place and carry on.
-            logger.warning('Skipped %s, dates it covers stay ISO 8601: %s', patch.__name__, error)
+            logger.warning('Skipped %s. The dates it covers are shown in ISO 8601 format: %s', patch.__name__, error)
 
 
 def _date(value):
@@ -211,7 +211,8 @@ def patch_date_pickers():
                 'data-alt-input': 'true',
                 'data-alt-format': fmt + time_part,
                 'data-date-format': iso_format,
-                'data-invalid-date': _('Enter a valid date: {formats}').format(formats=' / '.join(accepted)),
+                'data-invalid-date': _('Enter a valid date. Accepted formats: '
+                                       '{formats}').format(formats=' / '.join(accepted)),
                 'placeholder': placeholder(fmt) + (' hh:mm:ss' if time_part else ''),
             })
             return context
@@ -247,8 +248,8 @@ def add_system_default():
         label=_('Default date format'),
         default='',
         description=_(
-            'How dates are shown to users who haven\'t picked their own format '
-            '(Local Date Format plugin). Stored data stays ISO 8601.'
+            'The date format for users who have not selected their own format. Stored data stays in ISO 8601 '
+            'format.'
         ),
         field=forms.ChoiceField,
         field_kwargs={'choices': (('', '---------'), *DATE_FORMATS)},

@@ -25,14 +25,14 @@ def check_settings(app_configs, **kwargs):
     value = get_plugin_config(PLUGIN, 'date_format')
     if not value or not isinstance(value, str):
         return [Warning(
-            f'date_format must be a date format such as "{FALLBACK}". Using "{FALLBACK}".',
+            f'date_format must be a date format such as "{FALLBACK}". The default "{FALLBACK}" is used.',
             id=f'{PLUGIN}.W001',
         )]
     # A letter after a backslash is plain text, not a format letter.
     letters = set(re.findall(r'[A-Za-z]', re.sub(r'\\.', '', value)))
     if unsupported := sorted(letters - SHARED_LETTERS):
         return [Warning(
-            f'date_format uses letters that date fields in forms do not support: {", ".join(unsupported)}.',
+            f"date_format contains letters that date fields in forms do not support: {', '.join(unsupported)}.",
             hint='Use only d, m, Y, j, n and y.',
             id=f'{PLUGIN}.W002',
         )]

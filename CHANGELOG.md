@@ -13,6 +13,7 @@ Changed:
 - A saved date format that isn't one of the listed choices is ignored, and
   the next default is used. The `date_format` setting still takes others.
 - Python 3.12 or later is required, as in NetBox 4.7.
+- All texts are reviewed and use clear, standard English.
 
 Fixed:
 

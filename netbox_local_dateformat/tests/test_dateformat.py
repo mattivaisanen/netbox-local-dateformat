@@ -190,7 +190,7 @@ class DatePickerTests(SimpleTestCase):
         self.assertIn('data-alt-format="d.m.Y"', html)
         self.assertIn('data-date-format="Y-m-d"', html)
         self.assertIn('placeholder="DD.MM.YYYY"', html)
-        self.assertIn('data-invalid-date="Enter a valid date: DD.MM.YYYY / YYYY-MM-DD"', html)
+        self.assertIn('data-invalid-date="Enter a valid date. Accepted formats: DD.MM.YYYY / YYYY-MM-DD"', html)
 
     def test_datetime_picker(self):
         html = DateTimePicker().render('d', '2026-10-22 14:55:07')
