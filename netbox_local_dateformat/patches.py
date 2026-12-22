@@ -7,6 +7,7 @@ only changes what is rendered for the user; none of them change how a value
 is parsed, stored or exported. DEVELOPER.md lists every patched function.
 """
 import datetime
+import logging
 import zoneinfo
 
 from django import forms
@@ -14,37 +15,57 @@ from django.conf import settings
 from django.contrib.humanize.templatetags.humanize import naturalday, naturaltime
 from django.utils import formats as dj_formats
 from django.utils.dateformat import format as dj_format
-from django.utils.safestring import mark_safe
+from django.utils.html import format_html
 from django.utils.timezone import localtime
 from django.utils.translation import gettext_lazy as _
 
 from .formats import CONFIG_PARAM, DATE_FORMATS, get_date_format, placeholder, timestamp_date_format
 
-# NetBox's footer clock: {% now 'Y-m-d H:i:s T' %} in base/layout.html.
-FOOTER_FORMAT = 'Y-m-d H:i:s T'
+logger = logging.getLogger('netbox.plugins.netbox_local_dateformat')
+
+# {% now %} formats NetBox uses, and the part that follows the date.
+NOW_FORMATS = {
+    'Y-m-d H:i:s T': ' H:i:s T',  # Page footer and system page
+    'Y-m-d H:i': ' H:i',  # A site's local time
+}
 
 
 def apply():
-    patch_template_filters()
-    patch_table_columns()
-    patch_django_formats()
-    patch_now_tag()
-    patch_date_pickers()
-    add_system_default()
+    for patch in (
+        patch_template_filters,
+        patch_table_columns,
+        patch_django_formats,
+        patch_now_tag,
+        patch_date_pickers,
+        add_system_default,
+    ):
+        try:
+            patch()
+        except (AttributeError, ImportError) as error:
+            # NetBox changed: leave its own display in place and carry on.
+            logger.warning('Skipped %s, dates it covers stay ISO 8601: %s', patch.__name__, error)
 
 
 def _date(value):
     return dj_format(value, get_date_format())
 
 
-def _timestamp_date(value):
-    """Date part of an aware or naive datetime, shortened (see formats.py)."""
-    if value.tzinfo:
-        value = localtime(value)
-        now = localtime()
-    else:
-        now = datetime.datetime.now()
-    return dj_format(value, timestamp_date_format(value, now))
+def _timestamp(value, spec=None):
+    """
+    A datetime with a shortened date (see formats.py), and the full date and
+    time as hover text. The value must already be in the time zone to show.
+    spec is the precision of the time, or None to show only the date.
+    """
+    now = datetime.datetime.now(value.tzinfo)
+    text = dj_format(value, timestamp_date_format(value, now))
+    if spec:
+        text += f' {value.time().isoformat(timespec=spec)}'
+    title = f'{_date(value)} {value.time().isoformat(timespec="seconds")} ({naturaltime(value)})'
+    return format_html('<span title="{}">{}</span>', title, text)
+
+
+def _local(value):
+    return localtime(value) if value.tzinfo else value
 
 
 #
@@ -57,16 +78,15 @@ def patch_template_filters():
 
     def isodate(value):
         if type(value) is datetime.date:
-            return mark_safe(f'<span title="{naturalday(value)}">{_date(value)}</span>')
+            return format_html('<span title="{}">{}</span>', naturalday(value), _date(value))
         if type(value) is datetime.datetime:
-            return mark_safe(f'<span title="{naturaltime(value)}">{_timestamp_date(value)}</span>')
+            return _timestamp(_local(value))
         return ''
 
     def isodatetime(value, spec='seconds'):
         if type(value) is not datetime.datetime:
             return ''
-        text = f'{isodate(value)} {filters.isotime(value, spec=spec)}'
-        return mark_safe(f'<span title="{naturaltime(value)}">{text}</span>')
+        return _timestamp(_local(value), spec)
 
     # Templates look filters up in the library, Python callers on the module.
     for fn in (isodate, isodatetime):
@@ -82,7 +102,12 @@ def patch_template_filters():
 #
 
 def patch_table_columns():
+    from extras.choices import CustomFieldTypeChoices
     from netbox.tables import columns
+
+    # Already patched (apply() ran before): keep the first originals.
+    if hasattr(columns.DateColumn.render, '_nbldf_original'):
+        return
 
     def date_render(self, value):
         return _date(value) if value else None
@@ -90,12 +115,24 @@ def patch_table_columns():
     def datetime_render(self, value):
         if not value:
             return None
-        value = value.astimezone(zoneinfo.ZoneInfo(settings.TIME_ZONE))
-        return f"{_timestamp_date(value)} {value.time().isoformat(timespec=self.timespec)}"
+        return _timestamp(value.astimezone(zoneinfo.ZoneInfo(settings.TIME_ZONE)), self.timespec)
+
+    custom_field_original = columns.CustomFieldColumn.render
+
+    def custom_field_render(self, value):
+        # Custom fields hold dates as ISO text. Date and time fields already
+        # go through isodatetime, patched above.
+        if self.customfield.type == CustomFieldTypeChoices.TYPE_DATE and value:
+            return _date(datetime.date.fromisoformat(value))
+        return custom_field_original(self, value)
 
     # render() only: value() is what CSV export uses, and it stays ISO.
+    date_render._nbldf_original = columns.DateColumn.render
+    datetime_render._nbldf_original = columns.DateTimeColumn.render
+    custom_field_render._nbldf_original = custom_field_original
     columns.DateColumn.render = date_render
     columns.DateTimeColumn.render = datetime_render
+    columns.CustomFieldColumn.render = custom_field_render
 
 
 #
@@ -122,7 +159,7 @@ def patch_django_formats():
 
 
 #
-# The footer clock
+# Clocks: the footer, the system page and a site's local time
 #
 
 def patch_now_tag():
@@ -131,11 +168,11 @@ def patch_now_tag():
     original = getattr(NowNode.render, '_nbldf_original', NowNode.render)
 
     def render(self, context):
-        if self.format_string == FOOTER_FORMAT:
+        if self.format_string in NOW_FORMATS:
             now = datetime.datetime.now(datetime.timezone.utc if settings.USE_TZ else None)
             if settings.USE_TZ:
                 now = localtime(now)
-            text = dj_format(now, f'{get_date_format()} H:i:s T')
+            text = dj_format(now, get_date_format() + NOW_FORMATS[self.format_string])
             if self.asvar:
                 context[self.asvar] = text
                 return ''
@@ -198,7 +235,10 @@ def add_system_default():
     extra key, so the database can be moved as is.
     """
     import netbox.config
+    from core import views as core_views
+    from core.forms import model_forms
     from netbox.config.parameters import ConfigParam
+    from utilities.forms.rendering import FieldSet
 
     if any(p.name == CONFIG_PARAM for p in netbox.config.PARAMS):
         return
@@ -208,7 +248,7 @@ def add_system_default():
         default='',
         description=_(
             'How dates are shown to users who haven\'t picked their own format '
-            '(Local date format plugin). Stored data stays ISO 8601.'
+            '(Local Date Format plugin). Stored data stays ISO 8601.'
         ),
         field=forms.ChoiceField,
         field_kwargs={'choices': (('', '---------'), *DATE_FORMATS)},
@@ -217,9 +257,6 @@ def add_system_default():
 
     # Everything that imported PARAMS by name.
     netbox.config.PARAMS = params
-    from core import views as core_views
-    from core.forms import model_forms
-    from utilities.forms.rendering import FieldSet
     core_views.PARAMS = params
     model_forms.PARAMS = params
 

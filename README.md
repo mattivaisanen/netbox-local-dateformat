@@ -1,103 +1,78 @@
-# NetBox Local Date Format
+# netbox-local-dateformat
 
-A small NetBox plugin that shows dates in the web UI in each user's own
-format, for example `22.10.2026 14:55` instead of ISO 8601
-(`2026-10-22 14:55`).
+NetBox shows every date as year-month-day (`2026-10-22`) and has no setting
+to change it. This plugin lets each user see and type dates the way they are
+used to, for example `22.10.2026`. It is for teams who find the ISO format
+slow to read or easy to mistype.
 
-Only the display changes. Stored data, CSV exports and the REST/GraphQL
-API stay ISO 8601, and the plugin adds no database tables or migrations,
-so the database can be moved to a NetBox without this plugin as is.
+Only the display changes. The plugin adds no database tables, so the
+database can be moved to a NetBox without it as is.
 
-## Choosing the format
+## What it does
 
-- **Each user:** *Preferences* (user menu) → *Plugins* → **Date format**.
-  "System default" follows the default below.
-- **Default for everyone:** *Admin → System → Configuration* → edit →
-  **Default date format**. Saved with NetBox's other configuration
-  revisions.
-- **Fallback:** the `date_format` plugin setting (default `d.m.Y`), used
-  when neither of the above is set.
+- Each user picks a format under *Preferences* → *Plugins* → **Date format**.
+- An administrator sets the default for everyone under *Admin → System →
+  Configuration* → **Default date format**.
+- Dates follow the format in lists, detail pages, the changelog, the
+  journal, custom fields, a site's local time and the page footer.
+- Date fields in forms show and accept the format. ISO dates can also be
+  typed or pasted. Anything else is marked as an error.
+- Timestamps are shortened: the weekday within the past week
+  (`Thu 14:55:07`), no year earlier this year (`15.10. 14:55:07`). Hover for
+  the full date and time.
 
-Choices: `31.12.2026`, `2026-12-31`, `31/12/2026`, `12/31/2026`,
-`31-12-2026`, `2026/12/31`. Times stay `HH:MM:SS`.
+Formats: `31.12.2026`, `2026-12-31`, `31/12/2026`, `12/31/2026`,
+`31-12-2026`, `2026/12/31`.
 
-Timestamps (a date and a time, like "created" or changelog times) are
-shortened: within the past week they show the weekday (`Thu 14:55:07`),
-earlier this year they leave out the year (`15.10. 14:55:07`). Hover for
-the relative time. Plain dates, like a circuit's end date, always show
-the full date.
-
-## What changes
-
-- Dates in object lists, detail pages, the changelog and journal
-- Date and date-time pickers in forms: you see and type your format, but
-  the form still sends an ISO date, so what is saved doesn't change. You can
-  also type or paste an ISO date (`2026-10-22`); anything else is marked as
-  an error
-- The clock in the page footer
-- Django's `|date` filter (used by some plugins)
-
-## What stays ISO
-
-- Everything stored in the database
-- CSV exports, the REST API and GraphQL
-
-## Where the settings are stored
-
-Both settings live in tables NetBox already has: your choice in your user
-preferences (`plugins.netbox_local_dateformat.date_format`), the default
-in the configuration revision (`LOCAL_DATE_FORMAT`). A NetBox without the
-plugin ignores both.
+Stored data, CSV exports, the REST API and GraphQL stay ISO 8601.
 
 ## Requirements
 
-- NetBox **4.7** or later. Tested with NetBox 4.7.0 and 4.7.3; NetBox
-  refuses to load the plugin on older versions.
-- No other plugins or Python packages.
+NetBox 4.7 or later (tested on 4.7.0 and 4.7.7). On an older NetBox the
+plugin is skipped with a warning and NetBox starts without it.
 
 ## Installation
 
-The plugin isn't on PyPI; install it from GitHub into NetBox's own Python
-environment (on a standard install, `source /opt/netbox/venv/bin/activate`
-first):
+In NetBox's Python environment:
 
 ```bash
-pip install git+https://github.com/mattivaisanen/netbox-local-dateformat.git
+pip install git+https://github.com/mattivaisanen/netbox-local-dateformat.git@v0.2.0
 ```
 
-Add it to your NetBox configuration:
+Add the plugin to `configuration.py` and restart NetBox:
 
 ```python
 PLUGINS = ["netbox_local_dateformat"]
-
-# Optional fallback, used when no default is set under Admin > System >
-# Configuration: any Django date format string (default "d.m.Y").
-PLUGINS_CONFIG = {
-    "netbox_local_dateformat": {"date_format": "d.m.Y"},
-}
 ```
 
-Restart NetBox. The plugin has no database tables, so there are no
-migrations and removing it is just a matter of taking it out of `PLUGINS`.
+There are no migrations. The optional setting is described in
+[docs/configuration.md](docs/configuration.md).
 
-All settings are listed in [docs/configuration.md](docs/configuration.md).
+For netbox-docker, install it in a custom image (see the netbox-docker wiki
+on using plugins) and list it in `configuration/plugins.py`.
 
-For netbox-docker, install it in a custom image (see the netbox-docker
-wiki on using plugins) and list it in `configuration/plugins.py`.
+## Upgrading
 
-### Upgrading
-
-`--force-reinstall --no-deps` makes pip fetch the latest code even if it
-thinks the installed version is current. Then restart NetBox and its
-worker:
+Install the new version the same way, then restart NetBox and its worker:
 
 ```bash
-pip install --upgrade --force-reinstall --no-deps git+https://github.com/mattivaisanen/netbox-local-dateformat.git
+pip install --upgrade git+https://github.com/mattivaisanen/netbox-local-dateformat.git@v0.2.0
 sudo systemctl restart netbox netbox-rq
 ```
 
-**Admin → System → Plugins** shows the installed version; compare it with
-`CHANGELOG.md`.
+**Admin → System → Plugins** shows the installed version.
+
+## Uninstalling
+
+Remove the plugin from `PLUGINS`, restart NetBox and run
+`pip uninstall netbox-local-dateformat`. Dates go back to ISO 8601. The saved
+format choices stay in NetBox's own settings and are ignored.
+
+## Documentation
+
+- [Configuration](docs/configuration.md)
+- [Developer guide](DEVELOPER.md)
+- [Changelog](CHANGELOG.md)
 
 ## License
 

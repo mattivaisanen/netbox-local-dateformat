@@ -14,15 +14,13 @@ The format is looked up in this order:
 
 Only what the user sees changes. Nothing here writes to the database.
 """
-from django.conf import settings
-
 from netbox.config import get_config
 from netbox.context import current_request
 
-PLUGIN_NAME = 'netbox_local_dateformat'
-PREFERENCE = f'plugins.{PLUGIN_NAME}.date_format'
+from .settings import PLUGIN, get_date_format_setting
+
+PREFERENCE = f'plugins.{PLUGIN}.date_format'
 CONFIG_PARAM = 'LOCAL_DATE_FORMAT'
-FALLBACK = 'd.m.Y'
 
 # Django date format strings. Their d, m and Y tokens mean the same thing in
 # flatpickr, which NetBox's date pickers use, so forms can use them as is.
@@ -36,14 +34,22 @@ DATE_FORMATS = (
 )
 
 
-def user_format(request=None):
+def listed_format(value):
+    """
+    The value if it is one of DATE_FORMATS, otherwise ''. Preferences can also
+    be saved through the REST API, which accepts any value.
+    """
+    return value if value in [fmt for fmt, label in DATE_FORMATS] else ''
+
+
+def user_format():
     """The current user's own choice, or '' when they haven't picked one."""
-    request = request or current_request.get()
+    request = current_request.get()
     user = getattr(request, 'user', None)
     if user is None or not user.is_authenticated:
         return ''
     try:
-        return user.config.get(PREFERENCE) or ''
+        return listed_format(user.config.get(PREFERENCE))
     except Exception:
         # No UserConfig row (e.g. a user created outside NetBox's signals).
         return ''
@@ -51,20 +57,17 @@ def user_format(request=None):
 
 def system_format():
     """The default for users who haven't picked a format."""
-    value = getattr(get_config(), CONFIG_PARAM, '') or ''
-    if value:
-        return value
-    plugin_config = getattr(settings, 'PLUGINS_CONFIG', {}).get(PLUGIN_NAME, {})
-    return plugin_config.get('date_format') or FALLBACK
+    return listed_format(getattr(get_config(), CONFIG_PARAM, '')) or get_date_format_setting()
 
 
-def get_date_format(request=None):
-    return user_format(request) or system_format()
+def get_date_format():
+    return user_format() or system_format()
 
 
 def placeholder(fmt):
     """'d.m.Y' -> 'DD.MM.YYYY', for empty form fields."""
-    return fmt.replace('d', 'DD').replace('m', 'MM').replace('Y', 'YYYY')
+    names = {'d': 'DD', 'j': 'DD', 'm': 'MM', 'n': 'MM', 'Y': 'YYYY', 'y': 'YY'}
+    return ''.join(names.get(char, char) for char in fmt)
 
 
 # Formats without the year, for timestamps from the current year.

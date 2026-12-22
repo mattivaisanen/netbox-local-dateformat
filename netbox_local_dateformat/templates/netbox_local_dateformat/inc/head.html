@@ -30,9 +30,19 @@
       picker.altInput.classList.toggle('is-invalid', Boolean(message));
     }
 
-    function checkTypedDates(selectedDates, value, picker) {
+    // flatpickr adds a second, visible field. Point the label at that one.
+    function moveLabel(picker) {
+      const { id } = picker.element;
+      const label = id && document.querySelector(`label[for="${CSS.escape(id)}"]`);
+      if (!label) return;
+      picker.altInput.id = `${id}_display`;
+      label.htmlFor = picker.altInput.id;
+    }
+
+    function setUpPicker(selectedDates, value, picker) {
       const message = picker.element.dataset.invalidDate;
       if (!message || !picker.altInput) return; // Not one of this plugin's pickers.
+      moveLabel(picker);
 
       const setDate = picker.setDate;
       picker.setDate = function (value, triggerChange, format) {
@@ -54,7 +64,7 @@
       picker.config.onValueUpdate.push(() => setError(picker, ''));
     }
 
-    const onReady = [].concat(flatpickr.defaultConfig.onReady || [], checkTypedDates);
+    const onReady = [].concat(flatpickr.defaultConfig.onReady || [], setUpPicker);
     flatpickr.setDefaults({ onReady });
 
     // NetBox doesn't create pickers for fields it loads later, for example when

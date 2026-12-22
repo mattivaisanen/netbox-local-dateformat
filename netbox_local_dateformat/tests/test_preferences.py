@@ -1,11 +1,11 @@
+import datetime
+
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from core.models import ConfigRevision
-import datetime
-
 from circuits.models import Circuit, CircuitType, Provider
+from core.models import ConfigRevision
 from netbox.config import clear_config
 from users.models import User
 
@@ -65,6 +65,13 @@ class FormatChoiceTests(TestCase):
         self.set_system_default('m/d/Y')
         self.set_user_format('')
         self.assertContains(self.page(), self.today.strftime('%m/%d/%Y'))
+
+    def test_unlisted_user_format_is_ignored(self):
+        # The REST API accepts any value as a preference.
+        for value in ('Y~m~d', 5, ['d']):
+            with self.subTest(value=value):
+                self.set_user_format(value)
+                self.assertContains(self.page(), self.today.strftime('%d.%m.%Y'))
 
     def test_users_see_their_own_format(self):
         other = User.objects.create_user('other', 'other@example.com', 'x', is_superuser=True)
