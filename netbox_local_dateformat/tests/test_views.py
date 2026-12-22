@@ -1,7 +1,7 @@
+import datetime
+
 from django.test import TestCase, override_settings
 from django.urls import reverse
-
-import datetime
 
 from circuits.models import Circuit, CircuitType, Provider
 from users.models import User
