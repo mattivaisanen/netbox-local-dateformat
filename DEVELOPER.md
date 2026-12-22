@@ -59,6 +59,26 @@ hook for them:
 
 Each patch remembers the original function, so applying twice is safe.
 
+## Typed dates (`templates/netbox_local_dateformat/inc/head.html`)
+
+flatpickr's parser never rejects text: with `d.m.Y` it reads `2027-03-05` as
+day 20, month 27 and rolls over to another date. A script in the page head,
+added with NetBox's `PluginTemplateExtension.head()`, wraps `setDate()` on
+the plugin's pickers, which flatpickr calls for all typed text. Typed text
+must match the user's format or ISO 8601 exactly (leading zeros, seconds and
+the time are optional). Otherwise the text stays visible and
+`setCustomValidity()` stops the form from being submitted.
+
+- The script relies on `window.flatpickr`, which NetBox's `netbox.js` sets,
+  and must run before NetBox creates the pickers on `DOMContentLoaded`.
+- NetBox only creates pickers when the page loads. The script creates them
+  for fields that HTMX adds later, with the same options.
+- It is inline, so upgrading the plugin needs no `collectstatic`.
+- Timestamps with a time zone (`...Z`, `+02:00`) are rejected, because the
+  field has no time zone and the time would be saved wrong.
+- The Django tests only check that the script and its message are on the
+  page. After changing it, try the fields in a browser.
+
 ## Keeping it working across NetBox releases
 
 The patched functions are NetBox internals, so a NetBox release can rename

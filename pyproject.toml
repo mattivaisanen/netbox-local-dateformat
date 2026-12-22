@@ -16,3 +16,6 @@ dependencies = []
 
 [tool.setuptools.packages.find]
 include = ["netbox_local_dateformat*"]
+
+[tool.setuptools.package-data]
+netbox_local_dateformat = ["templates/**/*.html"]
