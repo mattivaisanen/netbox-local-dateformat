@@ -1,24 +1,18 @@
 # Changelog
 
-## Unreleased
-
-Fixed:
-
-- NetBox 4.8 and later refuse to load the plugin until it has been tested
-  with them, instead of quietly showing ISO dates again after an upgrade.
-
-## 0.1.0 (2026-11-21)
+## 0.2.0 (2026-12-22)
 
 New:
 
-- Show dates in NetBox's web UI as `dd.mm.yyyy` instead of ISO 8601:
-  lists, detail pages, changelog, journal, date pickers in forms and the
-  footer clock. Stored data, CSV exports and the API stay ISO.
-- Each user picks their own format on the Preferences page; the default
-  for everyone is set under Admin → System → Configuration. Both are saved
-  in NetBox's existing settings, with no new tables or migrations.
-- Timestamps from the past week show the weekday, and timestamps from
-  earlier this year leave out the year.
+- Hover over a timestamp to see its full date and time. Lists show it too.
+- A warning from commands such as `manage.py migrate` when the `date_format`
+  setting can't be used in date fields.
+
+Changed:
+
+- A saved date format that isn't one of the listed choices is ignored, and
+  the next default is used. The `date_format` setting still takes others.
+- Python 3.12 or later is required, as in NetBox 4.7.
 
 Fixed:
 
@@ -32,3 +26,21 @@ Fixed:
 - Date fields keep working when NetBox redraws a form, for example after you
   choose a virtual machine type. Before, a date typed as `05/03/2027` could
   be saved with the day and month swapped.
+- Custom date fields use your format in lists.
+- A site's local time uses your format.
+- Clicking a date field's label goes to the field, and screen readers read
+  the label.
+- The date and the time of a timestamp always use the same time zone.
+
+## 0.1.0 (2026-11-21)
+
+New:
+
+- Show dates in NetBox's web UI as `dd.mm.yyyy` instead of ISO 8601:
+  lists, detail pages, changelog, journal, date pickers in forms and the
+  footer clock. Stored data, CSV exports and the API stay ISO.
+- Each user picks their own format on the Preferences page; the default
+  for everyone is set under Admin → System → Configuration. Both are saved
+  in NetBox's existing settings, with no new tables or migrations.
+- Timestamps from the past week show the weekday, and timestamps from
+  earlier this year leave out the year.

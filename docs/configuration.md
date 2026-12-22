@@ -10,6 +10,8 @@ The date format a user sees is picked in this order:
 4. The `date_format` plugin setting below.
 5. `d.m.Y`.
 
+In 1 to 3, a value that isn't one of the choices below is skipped.
+
 ## In the NetBox UI
 
 | Where | Key | Stored in | Choices |
@@ -25,7 +27,7 @@ Under `PLUGINS_CONFIG['netbox_local_dateformat']`:
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `date_format` | `str` | `'d.m.Y'` | Fallback when neither a user preference nor a System default is set. Any Django date format string (see Django's [`date` filter](https://docs.djangoproject.com/en/stable/ref/templates/builtins/#date)). Date pickers in forms pass it to flatpickr, which understands `d`, `m`, `Y`, `j`, `n` and `y` the same way. |
+| `date_format` | `str` | `'d.m.Y'` | Fallback when neither a user preference nor a System default is set. A date format made of `d`, `j` (day with and without a leading zero), `m`, `n` (month, likewise), `Y`, `y` (four and two digit year) and separators. Other letters of Django's [`date` filter](https://docs.djangoproject.com/en/stable/ref/templates/builtins/#date) show dates but don't work in form fields; `manage.py` commands such as `migrate` warn about them. |
 
 Example:
 
@@ -41,5 +43,5 @@ PLUGINS_CONFIG = {
 
 Timestamps (a date and a time) are shortened whatever the format: the
 weekday within the past week (`Thu 14:55:07`), no year earlier in the
-current year (`15.10. 14:55:07`). Plain dates always use the full format.
+current year (`15.10. 14:55:07`). Hover for the full date and time. Plain dates always use the full format.
 There is no setting for this.

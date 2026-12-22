@@ -5,12 +5,15 @@ from django import forms
 from django.template import Context, Template
 from django.test import SimpleTestCase, override_settings
 from django.utils import dateformat, formats, timezone
+from django.utils.html import strip_tags
 
+from extras.models import CustomField
 from netbox.tables import columns
 from utilities.forms.widgets import DatePicker, DateTimePicker
 from utilities.templatetags.builtins import filters
 
 from netbox_local_dateformat.formats import timestamp_date_format, without_year
+from netbox_local_dateformat.settings import check_settings
 
 UTC = zoneinfo.ZoneInfo('UTC')
 DATE = datetime.date(2026, 10, 22)
@@ -46,8 +49,7 @@ class TemplateFilterTests(SimpleTestCase):
 
     def test_isodatetime_spec(self):
         html = render('{% load helpers %}{{ d|isodatetime:"minutes" }}', d=DATETIME)
-        self.assertIn('14:55', html)
-        self.assertNotIn('14:55:07', html)
+        self.assertEqual(strip_tags(html), '22.10.2020 14:55')
 
     def test_other_values_render_empty(self):
         self.assertEqual(filters.isodate(None), '')
@@ -71,14 +73,24 @@ class TableColumnTests(SimpleTestCase):
         self.assertEqual(columns.DateColumn().render(DATE), '22.10.2026')
 
     def test_datetime_column(self):
-        self.assertEqual(columns.DateTimeColumn().render(DATETIME), '22.10.2020 14:55:07')
+        self.assertEqual(strip_tags(columns.DateTimeColumn().render(DATETIME)), '22.10.2020 14:55:07')
 
     def test_datetime_column_timespec(self):
-        self.assertEqual(columns.DateTimeColumn(timespec='minutes').render(DATETIME), '22.10.2020 14:55')
+        self.assertEqual(strip_tags(columns.DateTimeColumn(timespec='minutes').render(DATETIME)), '22.10.2020 14:55')
 
     @override_settings(TIME_ZONE='Europe/Helsinki')
     def test_datetime_column_uses_time_zone(self):
-        self.assertEqual(columns.DateTimeColumn().render(DATETIME), '22.10.2020 17:55:07')
+        self.assertEqual(strip_tags(columns.DateTimeColumn().render(DATETIME)), '22.10.2020 17:55:07')
+
+    def test_active_time_zone_does_not_change_the_date(self):
+        # The date and the time must come from the same time zone.
+        value = datetime.datetime(2020, 1, 1, 23, 30, tzinfo=UTC)
+        with timezone.override('Asia/Tokyo'):
+            self.assertEqual(strip_tags(columns.DateTimeColumn().render(value)), '01.01.2020 23:30:00')
+
+    def test_custom_date_field_column(self):
+        column = columns.CustomFieldColumn(CustomField(name='example', type='date'))
+        self.assertEqual(column.render('2026-10-22'), '22.10.2026')
 
     def test_empty_values(self):
         self.assertIsNone(columns.DateColumn().render(None))
@@ -126,7 +138,10 @@ class TimestampTests(SimpleTestCase):
     @override_settings(TIME_ZONE='UTC')
     def test_recent_timestamp_in_table(self):
         value = timezone.now() - datetime.timedelta(days=1)
-        text = columns.DateTimeColumn().render(value)
+        html = columns.DateTimeColumn().render(value)
+        text = strip_tags(html)
+        # The full date is in the hover text.
+        self.assertIn(value.strftime('title="%d.%m.%Y %H:%M:%S'), html)
         self.assertTrue(text.startswith(dateformat.format(value, 'D') + ' '), text)
 
     def test_plain_dates_keep_year(self):
@@ -158,6 +173,9 @@ class NowTagTests(SimpleTestCase):
     def test_footer_clock(self):
         text = render("{% now 'Y-m-d H:i:s T' %}")
         self.assertRegex(text, r'^\d\d\.\d\d\.\d{4} \d\d:\d\d:\d\d UTC$')
+
+    def test_site_local_time(self):
+        self.assertRegex(render("{% now 'Y-m-d H:i' %}"), r'^\d\d\.\d\d\.\d{4} \d\d:\d\d$')
 
     def test_other_formats_unchanged(self):
         self.assertRegex(render("{% now 'Y-m-d' %}"), r'^\d{4}-\d\d-\d\d$')
@@ -192,3 +210,13 @@ class DatePickerTests(SimpleTestCase):
         form = Form(data={'d': '2026-10-22'})
         self.assertTrue(form.is_valid())
         self.assertEqual(form.cleaned_data['d'], DATE)
+
+
+class SettingsCheckTests(SimpleTestCase):
+
+    def test_date_format(self):
+        for fmt, expected in (('j.n.Y', []), ('N j, Y', ['W002']), (5, ['W001'])):
+            with self.subTest(fmt=fmt), custom_format(fmt):
+                ids = [warning.id.split('.')[1] for warning in check_settings(None)]
+                self.assertEqual(ids, expected)
+                render('{{ d|date }}', d=DATE)  # A wrong value never breaks a page.
